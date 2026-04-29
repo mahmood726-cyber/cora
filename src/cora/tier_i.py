@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+_EPS = 1e-10
+
 
 @dataclass(frozen=True)
 class RDPoolResult:
@@ -57,3 +59,29 @@ def pool_rd(rows: pd.DataFrame, alpha: float = 0.05) -> RDPoolResult:
         ci_low=rd_re - z * se_re, ci_high=rd_re + z * se_re,
         tau2=tau2, q=q, k=k,
     )
+
+
+def implied_or_at_baseline(rd: float, baseline_risk: float) -> float:
+    """Convert pooled RD to implied OR at the given baseline risk.
+
+    Per lessons.md "logit(0)/logit(1)" — clamp probabilities into [eps, 1-eps].
+    """
+    p_c = min(max(baseline_risk, _EPS), 1 - _EPS)
+    p_t = min(max(p_c + rd, _EPS), 1 - _EPS)
+    return (p_t / (1 - p_t)) / (p_c / (1 - p_c))
+
+
+def population_baseline_risk(rows: pd.DataFrame) -> float:
+    """Mean of per-study control-arm risks."""
+    valid = rows.dropna(subset=["Control.cases", "Control.N"])
+    return float((valid["Control.cases"].astype(float) / valid["Control.N"].astype(float)).mean())
+
+
+def pool_rd_with_or(rows: pd.DataFrame, alpha: float = 0.05) -> tuple[RDPoolResult, float, float, float]:
+    """Returns (RDPoolResult, implied_or_at_pop_baseline, implied_or_low, implied_or_high)."""
+    r = pool_rd(rows, alpha=alpha)
+    p_c = population_baseline_risk(rows)
+    return (r,
+            implied_or_at_baseline(r.rd, p_c),
+            implied_or_at_baseline(r.ci_low, p_c),
+            implied_or_at_baseline(r.ci_high, p_c))

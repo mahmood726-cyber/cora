@@ -31,3 +31,18 @@ def test_pool_rd_sign_correct_when_treatment_protects():
     r = pool_rd(df)
     assert r.rd < 0
     assert r.ci_high < 0
+
+
+def test_implied_or_back_transform_known_case():
+    from cora.tier_i import implied_or_at_baseline
+    # baseline 0.20, RD = -0.10 → treated 0.10 → OR = (0.10/0.90)/(0.20/0.80)
+    o = implied_or_at_baseline(rd=-0.10, baseline_risk=0.20)
+    assert math.isclose(o, (0.10/0.90)/(0.20/0.80), rel_tol=1e-9)
+
+
+def test_implied_or_clamps_treated_into_unit_interval():
+    from cora.tier_i import implied_or_at_baseline
+    o_lo = implied_or_at_baseline(rd=-0.30, baseline_risk=0.20)
+    assert o_lo > 0
+    o_hi = implied_or_at_baseline(rd=+0.85, baseline_risk=0.20)
+    assert o_hi > 0 and not math.isinf(o_hi)
