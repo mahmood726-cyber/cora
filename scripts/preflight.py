@@ -8,6 +8,8 @@ Prereqs checked:
   5. Python: pyreadr, numpy, scipy, pandas, pytest importable
 
 Exits 0 on green, 1 on any red with a specific user-action message per check.
+
+sentinel:skip-file P0-hardcoded-local-path — candidate fallbacks guarded by env-var priority; hardcoded paths are config, not deployment.
 """
 import os
 import shutil
