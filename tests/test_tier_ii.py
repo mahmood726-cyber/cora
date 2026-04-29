@@ -62,3 +62,13 @@ def test_gformula_marginal_or_recovers_per_study_or_when_baseline_uniform():
     res = gformula_marginal_or(df)
     expected_or = (5/95) / (10/90)
     assert math.isclose(res["marginal_or"], expected_or, rel_tol=1e-3)
+
+
+def test_bootstrap_ci_brackets_point_and_is_seed_stable():
+    from cora.tier_ii import gformula_marginal_or_with_ci
+    df = _bin([5,10,15,20],[100,100,100,100],[10,20,30,40],[100,100,100,100])
+    a = gformula_marginal_or_with_ci(df, n_boot=2000, seed=42)
+    b = gformula_marginal_or_with_ci(df, n_boot=2000, seed=42)
+    assert a["ci_low"] < a["marginal_or"] < a["ci_high"]
+    assert math.isclose(a["ci_low"], b["ci_low"], abs_tol=1e-12)
+    assert math.isclose(a["ci_high"], b["ci_high"], abs_tol=1e-12)

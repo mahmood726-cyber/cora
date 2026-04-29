@@ -97,3 +97,31 @@ def gformula_marginal_or(rows: pd.DataFrame, alpha: float = 0.05) -> dict:
         "tau2": pooled["tau2"],
         "k": pooled["k"],
     }
+
+
+def gformula_marginal_or_with_ci(rows: pd.DataFrame, n_boot: int = 2000,
+                                  seed: int = 42, alpha: float = 0.05) -> dict:
+    """Tier (ii) with parametric bootstrap 95% CI on marginal OR.
+
+    Procedure:
+      1. Compute point estimate (gformula_marginal_or).
+      2. Draw θ̂* from N(θ̂, SE²), n_boot times (seeded RNG).
+      3. For each draw, resample baseline distribution with replacement.
+      4. Recompute marginal OR under that θ̂* and baseline resample.
+      5. CI = 2.5th / 97.5th percentiles of bootstrap replicates.
+    """
+    base = gformula_marginal_or(rows, alpha=alpha)
+    pcs = empirical_baseline_distribution(rows)
+    rng = np.random.default_rng(seed)
+    theta_draws = rng.normal(base["log_or_pooled"], base["log_or_se"], size=n_boot)
+    boot_or = np.empty(n_boot, dtype=float)
+    n = len(pcs)
+    for i in range(n_boot):
+        pcs_resample = rng.choice(pcs, size=n, replace=True)
+        pts = _expit(_logit(pcs_resample) + theta_draws[i])
+        p_c_bar = float(np.mean(pcs_resample))
+        p_t_bar = float(np.mean(pts))
+        boot_or[i] = (p_t_bar / (1 - p_t_bar)) / (p_c_bar / (1 - p_c_bar))
+    lo = float(np.percentile(boot_or, 100 * (alpha / 2)))
+    hi = float(np.percentile(boot_or, 100 * (1 - alpha / 2)))
+    return {**base, "ci_low": lo, "ci_high": hi, "n_boot": n_boot, "seed": seed}
