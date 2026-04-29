@@ -60,3 +60,40 @@ def pool_log_or(rows: pd.DataFrame, alpha: float = 0.05) -> dict:
     z = stats.norm.ppf(1 - alpha / 2)
     return {"log_or": re, "se": se, "ci_low": re - z*se, "ci_high": re + z*se,
             "tau2": tau2, "q": q, "k": k}
+
+
+def _expit(x): return 1.0 / (1.0 + np.exp(-x))
+def _logit(p):
+    p = np.clip(p, 1e-10, 1 - 1e-10)
+    return np.log(p / (1 - p))
+
+
+def gformula_marginal_or(rows: pd.DataFrame, alpha: float = 0.05) -> dict:
+    """Tier (ii) primary: marginal OR via g-formula on empirical baseline-risk dist.
+
+    Steps:
+      1. Pool log-OR across studies (DL-RE).
+      2. Empirical baseline distribution = per-study control risks p_c^(s).
+      3. Counterfactual treated risk per study: p_t^(s) = expit(logit(p_c^(s)) + θ̂).
+      4. Marginal risks = means over the empirical distribution.
+      5. Back-transform: OR = (p_t / (1-p_t)) / (p_c / (1-p_c)).
+
+    CI on the marginal OR is added in Task 15 (parametric bootstrap).
+    """
+    pooled = pool_log_or(rows, alpha=alpha)
+    pcs = empirical_baseline_distribution(rows)
+    if len(pcs) == 0:
+        raise ValueError("no valid baseline-risk rows")
+    pts = _expit(_logit(pcs) + pooled["log_or"])
+    p_c_bar = float(np.mean(pcs))
+    p_t_bar = float(np.mean(pts))
+    or_marg = (p_t_bar / (1 - p_t_bar)) / (p_c_bar / (1 - p_c_bar))
+    return {
+        "marginal_or": float(or_marg),
+        "marginal_p_c": p_c_bar,
+        "marginal_p_t": p_t_bar,
+        "log_or_pooled": pooled["log_or"],
+        "log_or_se": pooled["se"],
+        "tau2": pooled["tau2"],
+        "k": pooled["k"],
+    }

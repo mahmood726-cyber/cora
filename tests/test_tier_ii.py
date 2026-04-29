@@ -43,3 +43,22 @@ def test_pool_log_or_basic_dl():
     assert p["log_or"] < 0  # treatment lowers risk
     assert p["k"] == 4
     assert p["tau2"] >= 0
+
+
+def test_gformula_marginal_or_basic():
+    from cora.tier_ii import gformula_marginal_or
+    df = _bin([5,10,15,20],[100,100,100,100],[10,20,30,40],[100,100,100,100])
+    res = gformula_marginal_or(df)
+    assert res["marginal_or"] < 1.0
+    assert 0 < res["marginal_p_c"] < 1
+    assert 0 < res["marginal_p_t"] < 1
+    assert res["log_or_pooled"] < 0
+
+
+def test_gformula_marginal_or_recovers_per_study_or_when_baseline_uniform():
+    from cora.tier_ii import gformula_marginal_or
+    # All studies share baseline → marginal OR ≈ exp(pooled log_or)
+    df = _bin([5,5,5,5],[100,100,100,100],[10,10,10,10],[100,100,100,100])
+    res = gformula_marginal_or(df)
+    expected_or = (5/95) / (10/90)
+    assert math.isclose(res["marginal_or"], expected_or, rel_tol=1e-3)
