@@ -43,3 +43,23 @@ def test_count_exceeds_n_is_rejected():
     df.loc[0, "Experimental.cases"] = 999  # > N=100
     with pytest.raises(ValueError, match="cases > N"):
         is_binary_ma(df)
+
+
+def test_baseline_risk_sd_basic():
+    from cora.scope import baseline_risk_sd
+    import math
+    df = _binary_rows()
+    # control risks: 20/100, 22/100, 18/100, 25/100
+    expected_sd = float(np.std([0.20, 0.22, 0.18, 0.25], ddof=1))
+    assert math.isclose(baseline_risk_sd(df), expected_sd, abs_tol=1e-9)
+
+
+def test_baseline_risk_sd_handles_subgroup_split():
+    from cora.scope import baseline_risk_sd
+    import math
+    # baseline_risk_sd treats input as one MA's per-study rows; caller slices.
+    df = _binary_rows()
+    df.loc[0:1, "Subgroup.number"] = 1.0
+    df.loc[2:3, "Subgroup.number"] = 2.0
+    expected_sd = float(np.std([0.20, 0.22, 0.18, 0.25], ddof=1))
+    assert math.isclose(baseline_risk_sd(df), expected_sd, abs_tol=1e-9)

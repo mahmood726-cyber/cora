@@ -5,6 +5,7 @@ A Pairwise70 row group is a single MA (one Analysis.group + Analysis.number
 binary-outcome-shaped: cases/N populated, mean/SD not.
 """
 from dataclasses import dataclass
+import numpy as np
 import pandas as pd
 
 MIN_STUDIES_BINARY = 3
@@ -54,3 +55,16 @@ def is_binary_ma(rows: pd.DataFrame) -> bool:
         raise ValueError(f"cases > N in {len(bad)} row(s); data integrity failure")
 
     return True
+
+
+def baseline_risk_sd(rows: pd.DataFrame) -> float:
+    """Sample SD (ddof=1) of per-study control-arm baseline risk (cases/N).
+
+    Caller must pass rows from one MA. Drops rows missing Control.cases or N.
+    Returns NaN if fewer than 2 valid rows.
+    """
+    valid = rows.dropna(subset=["Control.cases", "Control.N"])
+    if len(valid) < 2:
+        return float("nan")
+    risks = valid["Control.cases"].astype(float) / valid["Control.N"].astype(float)
+    return float(np.std(risks, ddof=1))
