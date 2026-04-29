@@ -5,6 +5,7 @@ A Pairwise70 row group is a single MA (one Analysis.group + Analysis.number
 binary-outcome-shaped: cases/N populated, mean/SD not.
 """
 from dataclasses import dataclass
+from typing import Iterator
 import numpy as np
 import pandas as pd
 
@@ -68,3 +69,36 @@ def baseline_risk_sd(rows: pd.DataFrame) -> float:
         return float("nan")
     risks = valid["Control.cases"].astype(float) / valid["Control.N"].astype(float)
     return float(np.std(risks, ddof=1))
+
+
+@dataclass(frozen=True)
+class MaSlice:
+    key: AnalysisKey
+    rows: pd.DataFrame
+    review_id: str = ""
+
+
+def iter_ma_slices(review_df: pd.DataFrame, review_id: str = "") -> Iterator[MaSlice]:
+    """Yield one MaSlice per unique (Analysis.group, Analysis.number, Subgroup.number) key."""
+    grp_cols = ["Analysis.group", "Analysis.number", "Subgroup.number"]
+    for keys, rows in review_df.groupby(grp_cols, dropna=False):
+        ag, an, sn = keys
+        ak = AnalysisKey(int(ag), int(an), float(sn) if pd.notna(sn) else float("nan"))
+        yield MaSlice(key=ak, rows=rows.reset_index(drop=True), review_id=review_id)
+
+
+@dataclass(frozen=True)
+class Scope:
+    min_baseline_risk_sd: float = 0.1
+
+    def classify(self, rows: pd.DataFrame) -> str:
+        """Return 'primary' | 'sensitivity' | 'out'."""
+        try:
+            if not is_binary_ma(rows):
+                return "out"
+        except ValueError:
+            return "out"
+        sd = baseline_risk_sd(rows)
+        if pd.isna(sd):
+            return "out"
+        return "primary" if sd > self.min_baseline_risk_sd else "sensitivity"

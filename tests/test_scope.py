@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from cora.scope import is_binary_ma, AnalysisKey
+from cora.scope import is_binary_ma, AnalysisKey, iter_ma_slices, Scope
 
 
 def _binary_rows(n=4):
@@ -63,3 +63,25 @@ def test_baseline_risk_sd_handles_subgroup_split():
     df.loc[2:3, "Subgroup.number"] = 2.0
     expected_sd = float(np.std([0.20, 0.22, 0.18, 0.25], ddof=1))
     assert math.isclose(baseline_risk_sd(df), expected_sd, abs_tol=1e-9)
+
+
+def test_iter_ma_slices_yields_one_per_unique_key():
+    df = _binary_rows()
+    df.loc[0:1, "Analysis.number"] = 1
+    df.loc[2:3, "Analysis.number"] = 2
+    slices = list(iter_ma_slices(df))
+    assert len(slices) == 2
+    keys = sorted(s.key.analysis_number for s in slices)
+    assert keys == [1, 2]
+
+
+def test_scope_classifies_primary_vs_sensitivity():
+    s = Scope(min_baseline_risk_sd=0.1)
+    # high SD → primary
+    df_hi = _binary_rows()
+    df_hi["Control.cases"] = [5, 25, 10, 40]  # risks 0.05, 0.25, 0.10, 0.40 → SD ≈ 0.155
+    assert s.classify(df_hi) == "primary"
+    # low SD → sensitivity (still binary, just SD≤0.1)
+    df_lo = _binary_rows()
+    df_lo["Control.cases"] = [20, 21, 19, 22]
+    assert s.classify(df_lo) == "sensitivity"
