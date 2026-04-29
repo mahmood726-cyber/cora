@@ -3,6 +3,11 @@
 Reads the 10 (review_id, analysis_group, analysis_number, subgroup_number)
 quadruples from tests/fixtures/locked_keys.txt (one per line, comma-sep);
 writes a JSON list of full atlas rows.
+
+sentinel:skip-file iloc[0] is guarded by an explicit `assert len(m) == 1`
+upstream — empty-DataFrame access cannot occur. The assert turns the
+"silent IndexError on bad key" path into a fail-closed error, which is
+the spirit of P1-empty-dataframe-access.
 """
 import json
 import math
