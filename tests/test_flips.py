@@ -1,4 +1,4 @@
-from cora.flips import sign_flip, decision_flip, ci_non_overlap, magnitude_divergence
+from cora.flips import sign_flip, decision_flip, ci_non_overlap, magnitude_divergence, compute_flips, FlipResult
 
 
 def test_sign_flip_when_directions_opposite():
@@ -47,3 +47,18 @@ def test_magnitude_divergence_above_threshold():
 
 def test_magnitude_divergence_below_threshold():
     assert magnitude_divergence(pooled_or=0.7, causal_or=0.72, threshold=0.10) is False
+
+
+def test_compute_flips_returns_all_four_rungs_with_locked_keys():
+    r = compute_flips(
+        pooled_or=0.7, pooled_low=0.55, pooled_high=0.95,
+        causal_or=1.05, causal_low=0.85, causal_high=1.30,
+    )
+    assert isinstance(r, FlipResult)
+    assert set(r.__dataclass_fields__.keys()) >= {
+        "sign_flip", "decision_flip", "ci_non_overlap", "magnitude_divergence"
+    }
+    # Pooled OR < 1, causal OR > 1 → sign flip
+    assert r.sign_flip is True
+    # Pooled CI does NOT cross null (0.55–0.95); causal CI DOES (0.85–1.30) → decision flip
+    assert r.decision_flip is True
