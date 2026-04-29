@@ -1,4 +1,4 @@
-from cora.flips import sign_flip, decision_flip
+from cora.flips import sign_flip, decision_flip, ci_non_overlap, magnitude_divergence
 
 
 def test_sign_flip_when_directions_opposite():
@@ -29,3 +29,21 @@ def test_decision_flip_causal_crosses_null_pooled_does_not():
 def test_no_decision_flip_both_cross_or_neither_crosses():
     assert decision_flip(0.8, 1.2, 0.7, 1.3) is False
     assert decision_flip(0.5, 0.9, 0.6, 0.85) is False
+
+
+def test_ci_non_overlap_pooled_outside_causal_ci():
+    assert ci_non_overlap(pooled_or=0.5, pooled_low=0.4, pooled_high=0.6,
+                          causal_or=0.8, causal_low=0.7, causal_high=0.9) is True
+
+
+def test_ci_overlap_when_each_point_inside_other_ci():
+    assert ci_non_overlap(pooled_or=0.7, pooled_low=0.5, pooled_high=0.9,
+                          causal_or=0.8, causal_low=0.6, causal_high=1.0) is False
+
+
+def test_magnitude_divergence_above_threshold():
+    assert magnitude_divergence(pooled_or=0.5, causal_or=0.6, threshold=0.10) is True
+
+
+def test_magnitude_divergence_below_threshold():
+    assert magnitude_divergence(pooled_or=0.7, causal_or=0.72, threshold=0.10) is False
