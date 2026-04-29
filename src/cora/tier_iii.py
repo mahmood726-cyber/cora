@@ -2,8 +2,8 @@
 
 Spec §5 upper-bound comparator. Plan 1 ships this as a SKELETON: every MA
 returns `mapping_flag='unmapped'` and `transportable_or=None`. Plan 2 wires
-the IHME baseline-risk lookup table at D:/Projects/ihme-data-lakehouse and
-replaces None with real numbers without changing the return schema.
+the IHME baseline-risk lookup table and replaces None with real numbers
+without changing the return schema.
 """
 from .scope import AnalysisKey
 
