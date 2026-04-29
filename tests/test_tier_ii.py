@@ -1,7 +1,7 @@
 import math
 import numpy as np
 import pandas as pd
-from cora.tier_ii import empirical_baseline_distribution
+from cora.tier_ii import empirical_baseline_distribution, per_study_log_or, pool_log_or
 
 
 def _bin(e_c, e_n, c_c, c_n):
@@ -26,3 +26,20 @@ def test_empirical_baseline_distribution_drops_invalid_rows():
     df.loc[1, "Control.N"] = np.nan
     risks = empirical_baseline_distribution(df)
     assert list(risks) == [0.10, 0.30]
+
+
+def test_per_study_log_or_zero_cell_correction_only_when_zero():
+    df = _bin([0, 5], [100, 100], [10, 10], [100, 100])
+    lor, var = per_study_log_or(df)
+    assert not math.isnan(lor[0])  # row 0 has zero → continuity-corrected
+    p_e, p_c = 5/100, 10/100  # row 1 has no zero → exact log-OR
+    expected = math.log((p_e/(1-p_e)) / (p_c/(1-p_c)))
+    assert math.isclose(lor[1], expected, abs_tol=1e-9)
+
+
+def test_pool_log_or_basic_dl():
+    df = _bin([5,10,15,20],[100,100,100,100],[10,20,30,40],[100,100,100,100])
+    p = pool_log_or(df)
+    assert p["log_or"] < 0  # treatment lowers risk
+    assert p["k"] == 4
+    assert p["tau2"] >= 0
